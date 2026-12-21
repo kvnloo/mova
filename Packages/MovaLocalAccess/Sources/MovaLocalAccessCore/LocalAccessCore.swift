@@ -294,6 +294,20 @@ public final class ReadonlyMovaStore {
         }
     }
 
+    func latestSleepSessionTs(deviceId: String, computedDeviceId: String, nowTs: Int) throws -> Int? {
+        guard tableNames.contains("sleepSession") else { return nil }
+        return try dbQueue.read { db in
+            let columns = try db.columns(in: "sleepSession").map(\.name)
+            guard Set(["deviceId", "startTs", "endTs"]).isSubset(of: columns) else { return nil }
+            return try Int.fetchOne(db, sql: """
+                SELECT MAX(endTs) FROM sleepSession
+                WHERE deviceId IN (?, ?)
+                  AND typeof(startTs) = 'integer' AND typeof(endTs) = 'integer'
+                  AND startTs > 0 AND endTs > startTs AND endTs <= ?
+                """, arguments: [deviceId, computedDeviceId, nowTs])
+        }
+    }
+
     public func latestHRSampleTs(deviceId: String) throws -> Int? {
         let hasHr = tableNames.contains("hrSample")
         let hasPpg = tableNames.contains("ppgHrSample")
@@ -464,6 +478,9 @@ public final class MovaDataAccess {
         let latestHR = try store.latestHRSampleTs(deviceId: deviceId)
         let stats = try store.storageStats()
         let now = Date()
+        let latestSleep = try store.latestSleepSessionTs(
+            deviceId: deviceId, computedDeviceId: computedDeviceId, nowTs: Int(now.timeIntervalSince1970)
+        )
         let (fromDay, toDay) = dayRange(days: 4000)
         let importedDaily = try store.dailyMetrics(deviceId: deviceId, from: fromDay, to: toDay)
         let computedDaily = try store.dailyMetrics(deviceId: computedDeviceId, from: fromDay, to: toDay)
@@ -477,6 +494,7 @@ public final class MovaDataAccess {
             "deviceId": .string(deviceId),
             "computedDeviceId": .string(computedDeviceId),
             "latestHeartRateSample": timestampJSON(latestHR, now: now),
+            "latestSleepSession": timestampJSON(latestSleep, now: now),
             "storage": .object([
                 "decodedRows": .int(stats.decodedRows),
                 "rawBatches": .int(stats.rawBatches),

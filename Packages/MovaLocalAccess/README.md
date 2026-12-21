@@ -22,7 +22,10 @@ Arguments reuse the MCP defaults and bounds:
 - `health_snapshot`: optional `--days` (default 14, clamped to 1...120).
 - `metric_series`: required `--key`; optional `--source` (default `my-whoop`), `--days` (default 90,
   clamped to 1...4000), `--from-day`, `--to-day`, and `--limit` (default 500, clamped to 1...2000).
-- `data_freshness`: no tool arguments.
+- `data_freshness`: no tool arguments. `latestSleepSession` reports the most recent completed
+  session end stored for the selected device or its computed source (`ts`, `iso`, `ageSeconds`),
+  or `null` if unavailable. This is a storage timestamp, not a sync time or evidence of a full night.
+  Unlike `sleep_summary`, this check does not discard computed rows on days with imported data.
 - `sleep_summary`: optional `--days` (default 30, clamped to 1...4000).
 - `workout_summary`: optional `--days` (default 90, clamped to 1...4000).
 

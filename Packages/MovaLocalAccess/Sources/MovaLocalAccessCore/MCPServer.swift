@@ -208,7 +208,7 @@ public func toolsList() -> JSONValue {
             tool(
                 name: "data_freshness",
                 title: "Data Freshness",
-                description: "Report local MOVA source freshness, storage counts, available metric keys, and latest heart-rate sample timestamp.",
+                description: "Report local MOVA source freshness, storage counts, available metric keys, and latest heart-rate sample and completed sleep timestamps.",
                 properties: [:]
             ),
             tool(
