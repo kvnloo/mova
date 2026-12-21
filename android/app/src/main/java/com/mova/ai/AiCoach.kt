@@ -962,7 +962,7 @@ class AiCoach(
 
     /** Stream an OpenAI-compatible chat (OpenAI + Custom). Same body as [callOpenAiCompatible]'s
      *  standard-params path, with `stream: true`. SSE parsed via [SseDeltas.openAiDelta]. */
-    private fun callOpenAiCompatibleStream(
+    internal fun callOpenAiCompatibleStream(
         provider: AiProvider,
         url: String,
         model: String,
@@ -972,6 +972,7 @@ class AiCoach(
         onDelta: (String) -> Unit,
         customAuthHeader: CustomAiAuthHeader = CustomAiAuthHeader.BEARER,
         fastMode: Boolean? = null,
+        client: OkHttpClient = http,
     ) {
         // GPT-6 uses modern parameters on the first request. Keep the #2947 400-retry for older or
         // manually entered models that reject the classic parameters.
@@ -983,11 +984,13 @@ class AiCoach(
         var failure = executeStreamingStatus(
             openAiStreamRequest(provider, url, model, messages, key, customAuthHeader, modernParams = modernParams, fastMode = fastMode),
             onDelta,
+            client,
         ) { payload -> SseDeltas.openAiDelta(payload) }
         if (!modernParams && failure != null && failure.first == 400 && shouldRetryOpenAiModernParams(failure.second)) {
             failure = executeStreamingStatus(
                 openAiStreamRequest(provider, url, model, messages, key, customAuthHeader, modernParams = true, fastMode = fastMode),
                 onDelta,
+                client,
             ) { payload -> SseDeltas.openAiDelta(payload) }
         }
         if (failure != null) throw httpError(provider, failure.first, failure.second)
@@ -1095,10 +1098,11 @@ class AiCoach(
     private fun executeStreamingStatus(
         request: Request,
         onDelta: (String) -> Unit,
+        client: OkHttpClient = http,
         extractDelta: (String) -> String?,
     ): Pair<Int, String>? {
         try {
-            http.newCall(request).execute().use { resp ->
+            client.newCall(request).execute().use { resp ->
                 if (resp.code !in 200..299) {
                     return resp.code to resp.body?.string().orEmpty()
                 }
